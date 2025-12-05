@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block title %}Storage Usage - Docker Registry Editor{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col">
+        <h2>
+            <i class="bi bi-hdd me-2"></i>Storage Usage
+        </h2>
+        <p class="text-muted">Monitor registry storage and manage disk space</p>
+    </div>
+</div>
+
+{% if usage %}
+<div class="row mb-4">
+    <!-- Registry Size Card -->
+    <div class="col-md-3">
+        <div class="card bg-dark h-100">
+            <div class="card-body text-center">
+                <i class="bi bi-archive display-4 text-primary"></i>
+                <h3 class="mt-3">{{ usage.registry_size }}</h3>
+                <p class="text-muted mb-0">Registry Size</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- File Count Card -->
+    <div class="col-md-3">
+        <div class="card bg-dark h-100">
+            <div class="card-body text-center">
+                <i class="bi bi-file-earmark display-4 text-info"></i>
+                <h3 class="mt-3">{{ usage.file_count | default(0) }}</h3>
+                <p class="text-muted mb-0">Total Files</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Disk Used Card -->
+    <div class="col-md-3">
+        <div class="card bg-dark h-100">
+            <div class="card-body text-center">
+                <i class="bi bi-pie-chart display-4 text-warning"></i>
+                <h3 class="mt-3">{{ usage.disk_used }}</h3>
+                <p class="text-muted mb-0">Disk Used</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Disk Free Card -->
+    <div class="col-md-3">
+        <div class="card bg-dark h-100">
+            <div class="card-body text-center">
+                <i class="bi bi-hdd-stack display-4 text-success"></i>
+                <h3 class="mt-3">{{ usage.disk_free }}</h3>
+                <p class="text-muted mb-0">Disk Free</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Disk Usage Progress -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card bg-dark">
+            <div class="card-header">
+                <i class="bi bi-bar-chart me-2"></i>Disk Usage Overview
+            </div>
+            <div class="card-body">
+                <div class="d-flex justify-content-between mb-2">
+                    <span>Storage Usage</span>
+                    <span>{{ usage.disk_usage_percent }}% of {{ usage.disk_total }}</span>
+                </div>
+                <div class="progress" style="height: 25px;">
+                    {% set usage_percent = usage.disk_usage_percent | default(0) %}
+                    {% if usage_percent < 50 %}
+                        {% set bar_class = 'bg-success' %}
+                    {% elif usage_percent < 80 %}
+                        {% set bar_class = 'bg-warning' %}
+                    {% else %}
+                        {% set bar_class = 'bg-danger' %}
+                    {% endif %}
+                    <div class="progress-bar {{ bar_class }}" role="progressbar" 
+                         style="width: {{ usage_percent }}%"
+                         aria-valuenow="{{ usage_percent }}" 
+                         aria-valuemin="0" 
+                         aria-valuemax="100">
+                        {{ usage_percent }}%
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Garbage Collection -->
+<div class="row">
+    <div class="col-12">
+        <div class="card bg-dark">
+            <div class="card-header">
+                <i class="bi bi-trash3 me-2"></i>Garbage Collection
+            </div>
+            <div class="card-body">
+                <p class="text-muted">
+                    Remove unreferenced blobs and reclaim disk space. This operation cleans up 
+                    orphaned layers that are no longer referenced by any manifest.
+                </p>
+                <div class="alert alert-warning">
+                    <i class="bi bi-exclamation-triangle me-2"></i>
+                    <strong>Important:</strong> The registry should be in read-only mode or stopped 
+                    during garbage collection to prevent data corruption. Running garbage collection 
+                    on a live registry may cause issues.
+                </div>
+                <div class="d-flex gap-2">
+                    <form method="POST" action="{{ url_for('main.garbage_collect') }}" class="d-inline">
+                        <input type="hidden" name="dry_run" value="true">
+                        <button type="submit" class="btn btn-outline-info">
+                            <i class="bi bi-search me-1"></i>Dry Run (Preview)
+                        </button>
+                    </form>
+                    <form method="POST" action="{{ url_for('main.garbage_collect') }}" class="d-inline"
+                          onsubmit="return confirm('Are you sure you want to run garbage collection? Make sure the registry is stopped or in read-only mode.');">
+                        <input type="hidden" name="dry_run" value="false">
+                        <button type="submit" class="btn btn-danger">
+                            <i class="bi bi-trash me-1"></i>Run Garbage Collection
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% else %}
+<div class="row">
+    <div class="col-12">
+        <div class="card bg-dark text-center py-5">
+            <div class="card-body">
+                <i class="bi bi-hdd-network display-1 text-muted"></i>
+                <h4 class="mt-3">Storage Information Unavailable</h4>
+                <p class="text-muted">
+                    Unable to access registry storage. Make sure the registry storage path is mounted 
+                    and accessible to this application.
+                </p>
+                <p class="text-muted">
+                    <small>Expected path: <code>/var/lib/registry</code> (configurable via REGISTRY_STORAGE_PATH)</small>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

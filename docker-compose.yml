@@ -1,0 +1,62 @@
+# Production docker-compose for Docker Registry Editor
+version: '3.8'
+
+services:
+  registry-editor:
+    build: .
+    container_name: registry-editor
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      # Flask Configuration
+      - SECRET_KEY=${SECRET_KEY:-change-me-in-production}
+      
+      # Application Authentication (for web UI login)
+      - APP_USERNAME=${APP_USERNAME:-admin}
+      - APP_PASSWORD=${APP_PASSWORD:-admin}
+      
+      # Settings database location
+      - SETTINGS_DB=/data/settings.db
+      
+      # Optional: Pre-configure registry via env vars (can be overridden in UI)
+      # - REGISTRY_URL=${REGISTRY_URL:-}
+      # - REGISTRY_USERNAME=${REGISTRY_USERNAME:-}
+      # - REGISTRY_PASSWORD=${REGISTRY_PASSWORD:-}
+    volumes:
+      # Persist settings between restarts
+      - registry-editor-data:/data
+      # Mount registry storage for storage usage feature (optional)
+      # Adjust the source path to your registry's data directory
+      # - /path/to/registry/data:/var/lib/registry:ro
+    networks:
+      - registry-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+
+  # Optional: Include a registry service for development/testing
+  # registry:
+  #   image: registry:2
+  #   container_name: registry
+  #   restart: unless-stopped
+  #   ports:
+  #     - "5000:5000"
+  #   environment:
+  #     - REGISTRY_STORAGE_DELETE_ENABLED=true
+  #   volumes:
+  #     - registry-data:/var/lib/registry
+  #   networks:
+  #     - registry-network
+
+volumes:
+  registry-editor-data:
+  # registry-data:
+  #   external: true  # Use existing registry data volume
+
+networks:
+  registry-network:
+    driver: bridge

@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+
+{% block title %}Settings - Docker Registry Editor{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col">
+        <h2>
+            <i class="bi bi-gear me-2"></i>Settings
+        </h2>
+        <p class="text-muted">Configure your Docker Registry connection</p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card bg-dark">
+            <div class="card-header">
+                <i class="bi bi-server me-2"></i>Registry Connection
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('main.settings_page') }}" id="settingsForm">
+                    <!-- Registry URL -->
+                    <div class="mb-4">
+                        <label for="registry_url" class="form-label">
+                            <i class="bi bi-link-45deg me-1"></i>Registry URL
+                            <span class="text-danger">*</span>
+                        </label>
+                        <input type="url" 
+                               class="form-control bg-dark text-light" 
+                               id="registry_url" 
+                               name="registry_url" 
+                               value="{{ settings.registry_url or '' }}"
+                               placeholder="https://registry.example.com"
+                               required>
+                        <div class="form-text">
+                            The base URL of your Docker Registry (e.g., https://registry.example.com)
+                        </div>
+                    </div>
+
+                    <!-- Authentication Section -->
+                    <h6 class="text-muted mb-3 mt-4">
+                        <i class="bi bi-shield-lock me-1"></i>Authentication (Optional)
+                    </h6>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="registry_username" class="form-label">Username</label>
+                            <input type="text" 
+                                   class="form-control bg-dark text-light" 
+                                   id="registry_username" 
+                                   name="registry_username" 
+                                   value="{{ settings.registry_username or '' }}"
+                                   placeholder="registry-user"
+                                   autocomplete="username">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="registry_password" class="form-label">Password</label>
+                            <div class="input-group">
+                                <input type="password" 
+                                       class="form-control bg-dark text-light" 
+                                       id="registry_password" 
+                                       name="registry_password" 
+                                       placeholder="{{ '••••••••' if settings.registry_password else 'Enter password' }}"
+                                       autocomplete="current-password">
+                                <button class="btn btn-outline-secondary" type="button" id="togglePassword">
+                                    <i class="bi bi-eye"></i>
+                                </button>
+                            </div>
+                            <div class="form-text">
+                                Leave blank to keep existing password
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Advanced Settings -->
+                    <h6 class="text-muted mb-3 mt-4">
+                        <i class="bi bi-sliders me-1"></i>Advanced Settings
+                    </h6>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="registry_timeout" class="form-label">Request Timeout (seconds)</label>
+                            <input type="number" 
+                                   class="form-control bg-dark text-light" 
+                                   id="registry_timeout" 
+                                   name="registry_timeout" 
+                                   value="{{ settings.registry_timeout or 30 }}"
+                                   min="5" 
+                                   max="300">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="registry_storage_path" class="form-label">Storage Path</label>
+                            <input type="text" 
+                                   class="form-control bg-dark text-light" 
+                                   id="registry_storage_path" 
+                                   name="registry_storage_path" 
+                                   value="{{ settings.registry_storage_path or '/var/lib/registry' }}"
+                                   placeholder="/var/lib/registry">
+                            <div class="form-text">
+                                Path to registry storage (for usage statistics)
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Form Actions -->
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-lg me-1"></i>Save Settings
+                        </button>
+                        <button type="button" class="btn btn-outline-info" id="testConnection">
+                            <i class="bi bi-plug me-1"></i>Test Connection
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Help Card -->
+    <div class="col-lg-4">
+        <div class="card bg-dark mb-4">
+            <div class="card-header">
+                <i class="bi bi-question-circle me-2"></i>Help
+            </div>
+            <div class="card-body">
+                <h6>Registry URL</h6>
+                <p class="small text-muted">
+                    Enter the full URL to your Docker Registry API endpoint. 
+                    This is typically the same URL you use with <code>docker login</code>.
+                </p>
+
+                <h6>Authentication</h6>
+                <p class="small text-muted">
+                    If your registry requires authentication, enter the username and password. 
+                    These are the same credentials you use with <code>docker login</code>.
+                </p>
+
+                <h6>Storage Path</h6>
+                <p class="small text-muted">
+                    For the storage usage feature, mount your registry's data directory 
+                    to this path in the container.
+                </p>
+            </div>
+        </div>
+
+        <!-- Connection Status Card -->
+        <div class="card bg-dark">
+            <div class="card-header">
+                <i class="bi bi-activity me-2"></i>Connection Status
+            </div>
+            <div class="card-body">
+                <div id="connectionStatus">
+                    {% if settings.registry_url %}
+                    <div class="d-flex align-items-center">
+                        <div class="spinner-border spinner-border-sm me-2" role="status" id="statusSpinner">
+                            <span class="visually-hidden">Checking...</span>
+                        </div>
+                        <span id="statusText">Checking connection...</span>
+                    </div>
+                    {% else %}
+                    <div class="text-warning">
+                        <i class="bi bi-exclamation-circle me-2"></i>
+                        No registry configured
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Toggle password visibility
+    document.getElementById('togglePassword').addEventListener('click', function() {
+        const passwordInput = document.getElementById('registry_password');
+        const icon = this.querySelector('i');
+        
+        if (passwordInput.type === 'password') {
+            passwordInput.type = 'text';
+            icon.className = 'bi bi-eye-slash';
+        } else {
+            passwordInput.type = 'password';
+            icon.className = 'bi bi-eye';
+        }
+    });
+
+    // Test connection button
+    document.getElementById('testConnection').addEventListener('click', async function() {
+        const btn = this;
+        const originalHtml = btn.innerHTML;
+        
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Testing...';
+        
+        try {
+            // First save the form
+            const form = document.getElementById('settingsForm');
+            const formData = new FormData(form);
+            
+            // Save settings first
+            await fetch('{{ url_for("main.settings_page") }}', {
+                method: 'POST',
+                body: formData
+            });
+            
+            // Then test connection
+            const response = await fetch('{{ url_for("main.test_connection") }}', {
+                method: 'POST'
+            });
+            const data = await response.json();
+            
+            updateConnectionStatus(data.success, data.message);
+            
+            if (data.success) {
+                showToast('Connection successful!', 'success');
+            } else {
+                showToast('Connection failed: ' + data.message, 'danger');
+            }
+        } catch (error) {
+            showToast('Error testing connection', 'danger');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+        }
+    });
+
+    // Update connection status display
+    function updateConnectionStatus(success, message) {
+        const statusDiv = document.getElementById('connectionStatus');
+        const spinner = document.getElementById('statusSpinner');
+        const statusText = document.getElementById('statusText');
+        
+        if (spinner) spinner.style.display = 'none';
+        
+        if (success) {
+            statusDiv.innerHTML = `
+                <div class="text-success">
+                    <i class="bi bi-check-circle-fill me-2"></i>
+                    Connected
+                </div>
+                <small class="text-muted">${message}</small>
+            `;
+        } else {
+            statusDiv.innerHTML = `
+                <div class="text-danger">
+                    <i class="bi bi-x-circle-fill me-2"></i>
+                    Not connected
+                </div>
+                <small class="text-muted">${message}</small>
+            `;
+        }
+    }
+
+    // Check connection on page load if URL is configured
+    {% if settings.registry_url %}
+    document.addEventListener('DOMContentLoaded', async function() {
+        try {
+            const response = await fetch('{{ url_for("main.test_connection") }}', {
+                method: 'POST'
+            });
+            const data = await response.json();
+            updateConnectionStatus(data.success, data.message);
+        } catch (error) {
+            updateConnectionStatus(false, 'Could not check connection');
+        }
+    });
+    {% endif %}
+</script>
+{% endblock %}

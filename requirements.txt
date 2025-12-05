@@ -1,0 +1,17 @@
+# Docker Registry Editor - Python Dependencies
+
+# Web Framework
+Flask==3.0.0
+Werkzeug==3.0.1
+
+# HTTP Basic Auth for Flask
+Flask-HTTPAuth==4.8.0
+
+# HTTP Client for Registry API
+requests==2.31.0
+
+# Production WSGI Server
+gunicorn==21.2.0
+
+# Environment variable support
+python-dotenv==1.0.0

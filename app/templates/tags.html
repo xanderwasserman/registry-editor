@@ -1,0 +1,342 @@
+{% extends "base.html" %}
+
+{% block title %}{{ repository }} - Tags - Docker Registry Editor{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Repositories</a></li>
+                <li class="breadcrumb-item active">{{ repository }}</li>
+            </ol>
+        </nav>
+        <h2>
+            <i class="bi bi-folder me-2 text-warning"></i>{{ repository }}
+        </h2>
+        <p class="text-muted">Browse and manage tags for this repository</p>
+    </div>
+    <div class="col-auto">
+        <span class="badge bg-info fs-6">
+            <i class="bi bi-tags me-1"></i>{{ tag_count if tag_count else 0 }} tags
+        </span>
+    </div>
+</div>
+
+{% if tags %}
+<div class="row">
+    <div class="col-12">
+        <div class="card bg-dark">
+            <div class="card-header">
+                <div class="row align-items-center">
+                    <div class="col">
+                        <i class="bi bi-tags me-2"></i>Tags
+                        <span id="selectedCount" class="badge bg-warning ms-2" style="display: none;">
+                            <span id="selectedNum">0</span> selected
+                        </span>
+                    </div>
+                    <div class="col-auto d-flex gap-2">
+                        <button type="button" class="btn btn-sm btn-danger" id="bulkDeleteBtn" style="display: none;"
+                                data-bs-toggle="modal" data-bs-target="#bulkDeleteModal">
+                            <i class="bi bi-trash me-1"></i>Delete Selected
+                        </button>
+                        <input type="text" id="tagSearch" class="form-control form-control-sm" placeholder="Filter tags...">
+                    </div>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-dark table-hover mb-0" id="tagTable">
+                    <thead>
+                        <tr>
+                            <th scope="col" style="width: 40px;">
+                                <input type="checkbox" class="form-check-input" id="selectAll" title="Select all">
+                            </th>
+                            <th scope="col" style="width: 50px;">#</th>
+                            <th scope="col">Tag</th>
+                            <th scope="col">Digest</th>
+                            <th scope="col">Size</th>
+                            <th scope="col">Date</th>
+                            <th scope="col" style="width: 120px;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for tag in tags %}
+                        {% set details = tag_details.get(tag, {}) %}
+                        <tr class="tag-row">
+                            <td>
+                                <input type="checkbox" class="form-check-input tag-checkbox" 
+                                       data-tag="{{ tag }}" data-digest="{{ details.get('digest', '') }}">
+                            </td>
+                            <td class="text-muted">{{ loop.index }}</td>
+                            <td>
+                                <i class="bi bi-tag me-2 text-success"></i>
+                                <span class="tag-name fw-semibold">{{ tag }}</span>
+                            </td>
+                            <td>
+                                <code class="digest-code text-info" title="{{ details.get('digest', 'Unknown') }}">
+                                    {{ details.get('digest', 'Unknown')[:40] }}...
+                                </code>
+                                <button class="btn btn-sm btn-link text-secondary p-0 ms-2 copy-btn" 
+                                        data-clipboard="{{ details.get('digest', '') }}"
+                                        title="Copy full digest">
+                                    <i class="bi bi-clipboard"></i>
+                                </button>
+                            </td>
+                            <td>
+                                <span class="badge bg-secondary">
+                                    {{ details.get('size', 'Unknown') }}
+                                </span>
+                            </td>
+                            <td>
+                                {% if details.get('date') %}
+                                <small class="text-muted">{{ details.get('date') }}</small>
+                                {% else %}
+                                <small class="text-muted">-</small>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <button type="button" class="btn btn-sm btn-outline-danger delete-btn"
+                                        data-repo="{{ repository }}"
+                                        data-tag="{{ tag }}"
+                                        data-bs-toggle="modal" 
+                                        data-bs-target="#deleteModal">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Pull Command Card -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card bg-dark">
+            <div class="card-header">
+                <i class="bi bi-terminal me-2"></i>Pull Command
+            </div>
+            <div class="card-body">
+                <p class="text-muted mb-2">Use this command to pull an image (replace <code>&lt;tag&gt;</code> with the desired tag):</p>
+                <div class="input-group">
+                    <span class="input-group-text bg-secondary"><i class="bi bi-code-slash"></i></span>
+                    <input type="text" class="form-control bg-dark text-light font-monospace" 
+                           id="pullCommand"
+                           value="docker pull {{ registry_url.replace('https://', '').replace('http://', '') }}/{{ repository }}:<tag>" 
+                           readonly>
+                    <button class="btn btn-outline-secondary copy-btn" type="button" 
+                            data-clipboard-target="#pullCommand"
+                            title="Copy command">
+                        <i class="bi bi-clipboard"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="row">
+    <div class="col-12">
+        <div class="card bg-dark text-center py-5">
+            <div class="card-body">
+                <i class="bi bi-tag display-1 text-muted"></i>
+                <h4 class="mt-3">No Tags Found</h4>
+                <p class="text-muted">This repository has no tags or there was an error fetching them.</p>
+                <a href="{{ url_for('main.index') }}" class="btn btn-primary">
+                    <i class="bi bi-arrow-left me-1"></i>Back to Repositories
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Tag search/filter
+    document.getElementById('tagSearch')?.addEventListener('input', function(e) {
+        const searchTerm = e.target.value.toLowerCase();
+        const rows = document.querySelectorAll('.tag-row');
+        
+        rows.forEach(row => {
+            const tagName = row.querySelector('.tag-name').textContent.toLowerCase();
+            if (tagName.includes(searchTerm)) {
+                row.style.display = '';
+            } else {
+                row.style.display = 'none';
+            }
+        });
+    });
+
+    // Set up delete modal with correct data
+    document.querySelectorAll('.delete-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const repo = this.getAttribute('data-repo');
+            const tag = this.getAttribute('data-tag');
+            
+            document.getElementById('deleteRepo').textContent = repo;
+            document.getElementById('deleteTag').textContent = tag;
+            document.getElementById('deleteForm').action = `/repository/${encodeURIComponent(repo)}/tag/${encodeURIComponent(tag)}/delete`;
+        });
+    });
+
+    // Copy to clipboard functionality
+    document.querySelectorAll('.copy-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            let textToCopy;
+            
+            if (this.hasAttribute('data-clipboard')) {
+                textToCopy = this.getAttribute('data-clipboard');
+            } else if (this.hasAttribute('data-clipboard-target')) {
+                const target = document.querySelector(this.getAttribute('data-clipboard-target'));
+                textToCopy = target.value;
+            }
+            
+            if (textToCopy) {
+                navigator.clipboard.writeText(textToCopy).then(() => {
+                    const icon = this.querySelector('i');
+                    const originalClass = icon.className;
+                    icon.className = 'bi bi-check';
+                    setTimeout(() => {
+                        icon.className = originalClass;
+                    }, 1500);
+                });
+            }
+        });
+    });
+
+    // Multi-select functionality
+    const selectAllCheckbox = document.getElementById('selectAll');
+    const tagCheckboxes = document.querySelectorAll('.tag-checkbox');
+    const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
+    const selectedCountBadge = document.getElementById('selectedCount');
+    const selectedNumSpan = document.getElementById('selectedNum');
+
+    function updateSelectionUI() {
+        const checkedBoxes = document.querySelectorAll('.tag-checkbox:checked');
+        const count = checkedBoxes.length;
+        
+        if (count > 0) {
+            bulkDeleteBtn.style.display = '';
+            selectedCountBadge.style.display = '';
+            selectedNumSpan.textContent = count;
+        } else {
+            bulkDeleteBtn.style.display = 'none';
+            selectedCountBadge.style.display = 'none';
+        }
+
+        // Update select all checkbox state
+        const visibleCheckboxes = document.querySelectorAll('.tag-row:not([style*="display: none"]) .tag-checkbox');
+        const visibleChecked = document.querySelectorAll('.tag-row:not([style*="display: none"]) .tag-checkbox:checked');
+        
+        if (visibleCheckboxes.length > 0 && visibleChecked.length === visibleCheckboxes.length) {
+            selectAllCheckbox.checked = true;
+            selectAllCheckbox.indeterminate = false;
+        } else if (visibleChecked.length > 0) {
+            selectAllCheckbox.checked = false;
+            selectAllCheckbox.indeterminate = true;
+        } else {
+            selectAllCheckbox.checked = false;
+            selectAllCheckbox.indeterminate = false;
+        }
+    }
+
+    // Select all checkbox
+    selectAllCheckbox?.addEventListener('change', function() {
+        const visibleCheckboxes = document.querySelectorAll('.tag-row:not([style*="display: none"]) .tag-checkbox');
+        visibleCheckboxes.forEach(cb => {
+            cb.checked = this.checked;
+        });
+        updateSelectionUI();
+    });
+
+    // Individual checkboxes
+    tagCheckboxes.forEach(cb => {
+        cb.addEventListener('change', updateSelectionUI);
+    });
+
+    // Bulk delete modal setup
+    document.getElementById('bulkDeleteBtn')?.addEventListener('click', function() {
+        const checkedBoxes = document.querySelectorAll('.tag-checkbox:checked');
+        const tags = Array.from(checkedBoxes).map(cb => cb.getAttribute('data-tag'));
+        
+        document.getElementById('bulkDeleteCount').textContent = tags.length;
+        document.getElementById('bulkDeleteTags').innerHTML = tags.map(t => 
+            `<span class="badge bg-warning me-1 mb-1">${t}</span>`
+        ).join('');
+        document.getElementById('bulkDeleteTagsInput').value = JSON.stringify(tags);
+    });
+
+    // Bulk delete form submission
+    document.getElementById('bulkDeleteForm')?.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const btn = this.querySelector('button[type="submit"]');
+        const originalHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Deleting...';
+        
+        const tags = JSON.parse(document.getElementById('bulkDeleteTagsInput').value);
+        const repository = '{{ repository }}';
+        
+        let successCount = 0;
+        let failCount = 0;
+        const errors = [];
+        
+        for (const tag of tags) {
+            try {
+                const response = await fetch(`/repository/${encodeURIComponent(repository)}/tag/${encodeURIComponent(tag)}/delete`, {
+                    method: 'POST',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+                
+                const data = await response.json();
+                if (data.success) {
+                    successCount++;
+                } else {
+                    failCount++;
+                    errors.push(`${tag}: ${data.error}`);
+                }
+            } catch (err) {
+                failCount++;
+                errors.push(`${tag}: Request failed`);
+            }
+        }
+        
+        // Close modal and reload page with results
+        const modal = bootstrap.Modal.getInstance(document.getElementById('bulkDeleteModal'));
+        modal.hide();
+        
+        // Store results in sessionStorage and reload
+        sessionStorage.setItem('bulkDeleteResult', JSON.stringify({
+            successCount,
+            failCount,
+            errors
+        }));
+        
+        window.location.reload();
+    });
+
+    // Check for bulk delete results on page load
+    document.addEventListener('DOMContentLoaded', function() {
+        const result = sessionStorage.getItem('bulkDeleteResult');
+        if (result) {
+            sessionStorage.removeItem('bulkDeleteResult');
+            const { successCount, failCount, errors } = JSON.parse(result);
+            
+            if (successCount > 0) {
+                showToast(`Successfully deleted ${successCount} tag(s)`, 'success');
+            }
+            if (failCount > 0) {
+                showToast(`Failed to delete ${failCount} tag(s): ${errors.join(', ')}`, 'danger');
+            }
+        }
+    });
+</script>
+{% endblock %}
